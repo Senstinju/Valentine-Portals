@@ -1,7 +1,11 @@
 // ==UserScript==
 // @name         Valentine Portals — Mansion & Basement
 // @namespace    ValentinePortals
-// @version      0.4.0
+// @homepageURL  https://github.com/Senstinju/Valentine-Portals
+// @supportURL   https://github.com/Senstinju/Valentine-Portals/issues
+// @updateURL    https://raw.githubusercontent.com/Senstinju/Valentine-Portals/refs/heads/main/Valentine-Portals.user.js
+// @downloadURL  https://raw.githubusercontent.com/Senstinju/Valentine-Portals/refs/heads/main/Valentine-Portals.user.js
+// @version      0.4.1
 // @description  Walk onto the configured Magic Marks to travel between Mansion Valentine~ and Valentine's Basement. Supports slow leave.
 // @match        https://www.bondageprojects.elementfx.com/*
 // @match        https://bondageprojects.elementfx.com/*
