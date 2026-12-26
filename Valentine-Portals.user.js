@@ -5,7 +5,7 @@
 // @supportURL   https://github.com/Senstinju/Valentine-Portals/issues
 // @updateURL    https://raw.githubusercontent.com/Senstinju/Valentine-Portals/refs/heads/main/Valentine-Portals.user.js
 // @downloadURL  https://raw.githubusercontent.com/Senstinju/Valentine-Portals/refs/heads/main/Valentine-Portals.user.js
-// @version      0.4.2
+// @version      0.4.3
 // @description  Walk onto the configured Magic Marks to travel between Mansion Valentine~ and Valentine's Basement. Supports slow leave.
 // @match        https://www.bondageprojects.elementfx.com/*
 // @match        https://bondageprojects.elementfx.com/*
@@ -63,11 +63,8 @@ SOFTWARE.
   let paused = false, busy = false, closed = false;
   let lastRoom = '', roomSince = 0, armed = false, enteredAt = null;
   let retryTarget = null, accountAtStart = null;
-  let ui = null, info = null, pauseButton = null, retryButton = null, closeButton = null;
   let lastText = 'Waiting for the game…';
-  let removeDragHandlers = () => {};
-  let uiAccount = null;
-  const positionKey = () => 'ValentinePortals.position.'+player()?.MemberNumber;
+  let activeAccount = null;
 
   function player() { return typeof Player === 'undefined' ? null : Player; }
   function roomData() { return typeof ChatRoomData === 'undefined' ? null : ChatRoomData; }
@@ -75,113 +72,8 @@ SOFTWARE.
     const room = roomData();
     return room ? JSON.stringify([room.Name, room.Space]) : '';
   }
-  function say(text) {
-    lastText = text;
-    if (info) info.textContent = text;
-  }
-  function controls() {
-    if (!pauseButton) return;
-    pauseButton.disabled = busy;
-    closeButton.disabled = busy;
-    pauseButton.textContent = paused ? 'Enable' : 'Pause';
-    retryButton.hidden = !retryTarget;
-    retryButton.disabled = busy || !!roomData();
-  }
-  function makeDraggable(panel, handle) {
-    let drag = null;
-    const storageKey = positionKey();
-    handle.style.cssText = 'display:block;cursor:grab;user-select:none;touch-action:none;padding:3px 0';
-    handle.title = 'Drag to move this window';
-    panel.style.maxWidth = 'min(330px, calc(100vw - 32px))';
-    panel.style.maxHeight = 'calc(100vh - 32px)';
-    panel.style.overflow = 'auto';
-    function place(x, y) {
-      const rect = panel.getBoundingClientRect();
-      const left = Math.max(0, Math.min(x, Math.max(0, window.innerWidth-rect.width)));
-      const top = Math.max(0, Math.min(y, Math.max(0, window.innerHeight-rect.height)));
-      panel.style.right = 'auto'; panel.style.bottom = 'auto';
-      panel.style.left = left+'px'; panel.style.top = top+'px';
-    }
-    function save() {
-      const rect = panel.getBoundingClientRect();
-      try { localStorage.setItem(storageKey, JSON.stringify({x:rect.left,y:rect.top})); } catch {}
-    }
-    function fit() {
-      if (panel.hidden) return;
-      const rect = panel.getBoundingClientRect();
-      place(rect.left, rect.top);
-    }
-    try {
-      const saved = JSON.parse(localStorage.getItem(storageKey));
-      if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) place(saved.x,saved.y);
-    } catch {}
-    const down = event => {
-      if (event.button !== 0 || event.isPrimary === false) return;
-      const rect = panel.getBoundingClientRect();
-      drag = {id:event.pointerId,dx:event.clientX-rect.left,dy:event.clientY-rect.top};
-      handle.setPointerCapture(event.pointerId);
-      handle.style.cursor = 'grabbing';
-      event.preventDefault(); event.stopPropagation();
-    };
-    const move = event => {
-      if (!drag || drag.id !== event.pointerId) return;
-      place(event.clientX-drag.dx,event.clientY-drag.dy);
-      event.preventDefault(); event.stopPropagation();
-    };
-    const end = event => {
-      if (!drag || drag.id !== event.pointerId) return;
-      drag = null; handle.style.cursor = 'grab';
-      if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
-      save(); event.stopPropagation();
-    };
-    const lost = () => {
-      if (!drag) return;
-      drag = null; handle.style.cursor = 'grab'; save();
-    };
-    handle.addEventListener('pointerdown',down);
-    handle.addEventListener('pointermove',move);
-    handle.addEventListener('pointerup',end);
-    handle.addEventListener('pointercancel',end);
-    handle.addEventListener('lostpointercapture',lost);
-    window.addEventListener('resize',fit);
-    // Status text can change the panel's height; keep its heading on screen.
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
-    observer?.observe(panel);
-    return () => {
-      window.removeEventListener('resize',fit);
-      observer?.disconnect();
-      for (const [name,fn] of [['pointerdown',down],['pointermove',move],['pointerup',end],['pointercancel',end],['lostpointercapture',lost]]) {
-        handle.removeEventListener(name,fn);
-      }
-    };
-  }
-  function mount() {
-    if (ui || !document.body || !sameAccount()) return;
-    ui = document.createElement('div');
-    ui.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483646;background:#21151b;color:#fff;padding:12px;border:2px solid #c84963;border-radius:8px;font:14px sans-serif;max-width:330px';
-    const title = document.createElement('b');
-    title.textContent = 'Valentine Portals';
-    info = document.createElement('p');
-    info.textContent = lastText;
-    const button = (text, action) => {
-      const b = document.createElement('button');
-      b.textContent = text; b.style.margin = '3px'; b.onclick = action; ui.append(b); return b;
-    };
-    ui.append(title, info);
-    pauseButton = button('Pause', () => {
-      if (busy) return;
-      paused = !paused; armed = false; enteredAt = null;
-      say(paused ? 'Paused.' : 'Enabled. Walk off the portal, then step onto it again.');
-      controls();
-    });
-    retryButton = button('Retry destination', () => {
-      if (!busy && retryTarget && !roomData()) void transfer(null, retryTarget);
-    });
-    closeButton = button('Close', close);
-    document.body.append(ui);
-    removeDragHandlers = makeDraggable(ui, title);
-    controls();
-  }
+  // Background mode: no popup, DOM elements, drag handlers or stored window position.
+  function say(text) { lastText = text; }
   function requiredAPIs() {
     return typeof ServerRoomJoin === 'function' && typeof ChatRoomCanLeave === 'function' &&
       typeof ChatRoomAttemptLeave === 'function' && typeof ChatRoomSlowLeaveCancel === 'function' &&
@@ -271,7 +163,6 @@ SOFTWARE.
 
     busy = true; armed = false; enteredAt = null;
     retryTarget = null; accountAtStart = player().MemberNumber;
-    controls();
     try {
       say('Travelling to '+target+'…');
       if (portal) {
@@ -290,11 +181,10 @@ SOFTWARE.
       console.error('[Valentine Portals]', error);
       // Never repeatedly leave/join, create rooms, or redirect from another room.
       retryTarget = !roomData() && sameAccount() ? target : null;
-      say('Portal failed: '+errorText(error)+(retryTarget ? ' You can retry from room selection or join manually.' : ''));
+      say('Portal failed: '+errorText(error)+(retryTarget ? ' Join the destination manually, or use ValentinePortals.retry() from room selection.' : ''));
     } finally {
       busy = false; accountAtStart = null; armed = false; enteredAt = null;
       lastRoom = roomKey(); roomSince = Date.now();
-      controls();
     }
   }
   function inSearch() {
@@ -306,20 +196,14 @@ SOFTWARE.
     if (closed) return;
     if (!sameAccount()) {
       armed = false; enteredAt = null; lastRoom = '';
-      if (ui) ui.hidden = true;
       return;
     }
-    if (uiAccount !== player().MemberNumber) {
-      // A login change in the same tab must not reuse the previous account's UI or retry target.
-      removeDragHandlers(); ui?.remove();
-      ui = info = pauseButton = retryButton = closeButton = null;
-      uiAccount = player().MemberNumber;
+    if (activeAccount !== player().MemberNumber) {
+      // A login change must not reuse the previous account's retry destination.
+      activeAccount = player().MemberNumber;
       retryTarget = null; paused = false; lastRoom = ''; armed = false; enteredAt = null;
       lastText = 'Walk off the portal field, then step onto it to travel.';
     }
-    mount();
-    if (ui) ui.hidden = false;
-    controls();
     if (busy) return;
     if (!requiredAPIs()) { say('Waiting for the required game functions…'); return; }
     const key = roomKey();
@@ -343,13 +227,17 @@ SOFTWARE.
   }
   function safeTick() {
     try { tick(); }
-    catch (error) { paused = true; armed = false; say('Paused: '+errorText(error)); console.error('[Valentine Portals]',error); controls(); }
+    catch (error) { paused = true; armed = false; say('Paused: '+errorText(error)); console.error('[Valentine Portals]',error); }
   }
   function close() {
     if (busy) return;
-    closed = true; clearInterval(timer); removeDragHandlers(); ui?.remove(); delete window.ValentinePortals;
+    closed = true; clearInterval(timer); delete window.ValentinePortals;
   }
   const timer = setInterval(safeTick, POLL_MS);
-  window.ValentinePortals = { close };
+  window.ValentinePortals = {
+    close,
+    get status() { return lastText; },
+    retry() { if (!busy && retryTarget && !roomData()) return transfer(null,retryTarget); }
+  };
   safeTick();
 })();
