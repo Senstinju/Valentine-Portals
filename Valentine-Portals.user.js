@@ -5,12 +5,18 @@
 // @supportURL   https://github.com/Senstinju/Valentine-Portals/issues
 // @updateURL    https://raw.githubusercontent.com/Senstinju/Valentine-Portals/refs/heads/main/Valentine-Portals.user.js
 // @downloadURL  https://raw.githubusercontent.com/Senstinju/Valentine-Portals/refs/heads/main/Valentine-Portals.user.js
-// @version      0.4.1
+// @version      0.4.2
 // @description  Walk onto the configured Magic Marks to travel between Mansion Valentine~ and Valentine's Basement. Supports slow leave.
 // @match        https://www.bondageprojects.elementfx.com/*
 // @match        https://bondageprojects.elementfx.com/*
 // @match        https://www.bondageprojects.com/*
 // @match        https://bondageprojects.com/*
+// @match        https://www.bondageeurope.com/*
+// @match        https://bondageeurope.com/*
+// @match        https://www.bondage-europe.com/*
+// @match        https://bondage-europe.com/*
+// @match        https://www.bondage-asia.com/*
+// @match        https://bondage-asia.com/*
 // @author       Luminas Valentine
 // @license      MIT
 // @grant        none
